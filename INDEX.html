@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cyber Math V2 - Operação Sintética</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Fontes Personalizadas -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&family=Share+Tech+Mono&display=swap');
+        
+        body {
+            background-color: #000;
+            margin: 0;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        #game-screen {
+            font-family: 'Share Tech Mono', monospace;
+            background-color: #050505;
+            color: #f0abfc;
+            position: relative;
+            transform-origin: center center;
+            box-shadow: 0 0 50px rgba(217, 70, 239, 0.15);
+            width: 1366px; 
+            height: 768px;
+            overflow: hidden;
+        }
+
+        .font-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Efeitos Cyberpunk / Vaporwave */
+        .scanline {
+            background: linear-gradient(transparent 70%, rgba(0,0,0,0.8) 70%);
+            background-size: 100% 6px;
+            pointer-events: none;
+        }
+        
+        .crt-flicker {
+            animation: flicker 0.15s infinite;
+        }
+
+        .glitch-text {
+            position: relative;
+        }
+        .glitch-text::before, .glitch-text::after {
+            content: attr(data-text);
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: transparent;
+        }
+        .glitch-text::before {
+            left: 2px;
+            text-shadow: -1px 0 red;
+            animation: glitch-anim-1 2s infinite linear alternate-reverse;
+        }
+        .glitch-text::after {
+            left: -2px;
+            text-shadow: -1px 0 blue;
+            animation: glitch-anim-2 3s infinite linear alternate-reverse;
+        }
+
+        @keyframes flicker {
+            0% { opacity: 0.95; }
+            50% { opacity: 1; }
+            100% { opacity: 0.98; }
+        }
+        
+        @keyframes glitch-anim-1 {
+            0% { clip-path: inset(20% 0 80% 0); }
+            20% { clip-path: inset(60% 0 10% 0); }
+            40% { clip-path: inset(40% 0 50% 0); }
+            60% { clip-path: inset(80% 0 5% 0); }
+            80% { clip-path: inset(10% 0 70% 0); }
+            100% { clip-path: inset(30% 0 20% 0); }
+        }
+
+        @keyframes glitch-anim-2 {
+            0% { clip-path: inset(10% 0 60% 0); }
+            20% { clip-path: inset(30% 0 20% 0); }
+            40% { clip-path: inset(70% 0 10% 0); }
+            60% { clip-path: inset(20% 0 50% 0); }
+            80% { clip-path: inset(50% 0 30% 0); }
+            100% { clip-path: inset(5% 0 80% 0); }
+        }
+
+        .terminal-box {
+            background-color: rgba(15, 5, 20, 0.85);
+            border-left: 4px solid #d946ef;
+            border-right: 1px solid rgba(217, 70, 239, 0.3);
+            border-top: 1px solid rgba(217, 70, 239, 0.3);
+            border-bottom: 1px solid rgba(217, 70, 239, 0.3);
+            box-shadow: 10px 10px 0px rgba(0, 0, 0, 0.8), 0 0 20px rgba(217, 70, 239, 0.2) inset;
+        }
+
+        .btn-cyber {
+            clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+            transition: all 0.2s;
+        }
+        .btn-cyber:hover:not(:disabled) {
+            transform: translate(-2px, -2px);
+            box-shadow: 4px 4px 0px rgba(217, 70, 239, 0.5);
+        }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #1a0b2e; }
+        ::-webkit-scrollbar-thumb { background: #d946ef; }
+    </style>
+</head>
+<body>
+
+    <div id="game-screen" class="crt-flicker">
+        
+        <div class="scanline absolute inset-0 z-50 pointer-events-none opacity-40"></div>
+        <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_#3b0764_0%,_#000_100%)] opacity-60 pointer-events-none -z-10"></div>
+
+        <div id="app" class="w-full h-full flex flex-col items-center justify-center p-8 relative z-10">
+            <!-- Injetado via JS -->
+        </div>
+
+    </div>
+
+    <script>
+        // Mantém a proporção 1366x768 independente do ecrã
+        function resizeGame() {
+            const gameScreen = document.getElementById('game-screen');
+            const scaleX = window.innerWidth / 1366;
+            const scaleY = window.innerHeight / 768;
+            const scale = Math.min(scaleX, scaleY); 
+            gameScreen.style.transform = `scale(${scale})`;
+        }
+
+        window.addEventListener('resize', resizeGame);
+        resizeGame(); 
+
+        // --- DADOS DO JOGO ---
+        const gameData = [
+            {
+                id: 1,
+                title: "SETOR 1: NATURAIS (N)",
+                description: "Operações básicas de sistemas primários.",
+                definition: {
+                    title: "REGISTO: Números Naturais",
+                    text: "O conjunto dos Naturais (N) engloba os números inteiros não-negativos {0, 1, 2, 3, 4...}. São usados para contagem e ordenação no sistema raiz.",
+                    visual: "N = { 0, 1, 2, 3, 4, 5, ... }"
+                },
+                hint: {
+                    title: "INSTRUÇÃO DE BYPASS",
+                    content: "A soma e a multiplicação de naturais geram sempre naturais. A subtração e divisão podem dar 'erro' se o resultado não for exato ou for negativo.",
+                    example: "Exec: 15 + 25 = 40 | Exec: 8 x 7 = 56"
+                },
+                questions: [
+                    { q: "25 + 14", options: ["37", "39", "40", "49"], correct: "39" },
+                    { q: "50 - 15", options: ["35", "45", "25", "30"], correct: "35" },
+                    { q: "8 x 7", options: ["54", "56", "64", "48"], correct: "56" },
+                    { q: "45 / 5", options: ["9", "8", "7", "6"], correct: "9" },
+                    { q: "12 + 28", options: ["30", "40", "50", "38"], correct: "40" },
+                    { q: "100 - 33", options: ["77", "66", "67", "57"], correct: "67" },
+                    { q: "6 x 9", options: ["56", "54", "63", "45"], correct: "54" },
+                    { q: "81 / 9", options: ["8", "7", "9", "11"], correct: "9" },
+                    { q: "15 x 3", options: ["30", "45", "60", "35"], correct: "45" },
+                    { q: "72 / 8", options: ["9", "8", "7", "6"], correct: "9" },
+                    { q: "13 + 18", options: ["21", "31", "32", "29"], correct: "31" },
+                    { q: "60 - 24", options: ["34", "36", "46", "26"], correct: "36" },
+                    { q: "7 x 8", options: ["54", "56", "64", "49"], correct: "56" },
+                    { q: "64 / 8", options: ["7", "8", "9", "6"], correct: "8" },
+                    { q: "12 x 4", options: ["48", "36", "44", "24"], correct: "48" }
+                ]
+            },
+            {
+                id: 2,
+                title: "SETOR 2: INTEIROS (Z)",
+                description: "Calibragem de polaridades no núcleo.",
+                definition: {
+                    title: "REGISTO: Números Inteiros",
+                    text: "Os Inteiros (Z) incluem os naturais e os seus opostos negativos {..., -2, -1, 0, 1, 2, ...}. Essenciais para representar débitos, temperaturas abaixo de zero e inversões.",
+                    visual: "Z = { ..., -3, -2, -1, 0, 1, 2, 3, ... }"
+                },
+                hint: {
+                    title: "INSTRUÇÃO DE BYPASS",
+                    content: "Na Multiplicação/Divisão: Sinais IGUAIS geram (+), DIFERENTES geram (-). Na Soma/Subtração: Prevalece o sinal de quem tem o maior valor numérico absoluto.",
+                    example: "Exec: -4 x -3 = +12 | Exec: -10 + 3 = -7"
+                },
+                questions: [
+                    { q: "-8 + 5", options: ["-3", "3", "-13", "13"], correct: "-3" },
+                    { q: "-4 x -3", options: ["-12", "12", "-7", "7"], correct: "12" },
+                    { q: "15 / -5", options: ["3", "-3", "10", "-10"], correct: "-3" },
+                    { q: "-10 - 5", options: ["-5", "5", "-15", "15"], correct: "-15" },
+                    { q: "-7 + 10", options: ["-17", "17", "-3", "3"], correct: "3" },
+                    { q: "6 x -4", options: ["24", "-24", "10", "-10"], correct: "-24" },
+                    { q: "-20 / -4", options: ["5", "-5", "16", "-16"], correct: "5" },
+                    { q: "-2 - 8", options: ["-6", "6", "-10", "10"], correct: "-10" },
+                    { q: "12 + (-15)", options: ["-3", "3", "-27", "27"], correct: "-3" },
+                    { q: "-9 x 2", options: ["-18", "18", "-11", "11"], correct: "-18" },
+                    { q: "-15 + 20", options: ["-5", "5", "35", "-35"], correct: "5" },
+                    { q: "-6 x -6", options: ["-36", "36", "12", "-12"], correct: "36" },
+                    { q: "30 / -6", options: ["5", "-5", "6", "-6"], correct: "-5" },
+                    { q: "-8 - 12", options: ["-4", "4", "-20", "20"], correct: "-20" },
+                    { q: "7 x -5", options: ["-35", "35", "-12", "12"], correct: "-35" }
+                ]
+            },
+            {
+                id: 3,
+                title: "SETOR 3: RACIONAIS (Q)",
+                description: "Processamento de dados fracionados.",
+                definition: {
+                    title: "REGISTO: Frações Puras",
+                    text: "Todo o número escrito como fração 'a/b' (onde b ≠ 0). Neste setor o sistema pede os valores na sua forma bruta, SEM SIMPLIFICAR a resposta final.",
+                    visual: "Q = { a/b | a ∈ Z, b ∈ Z* }"
+                },
+                hint: {
+                    title: "INSTRUÇÃO DE BYPASS",
+                    content: "Somar/subtrair frações com mesmo denominador: mantém-se a base e opera-se os números de cima. Multiplicação: a direito (numerador com numerador, denominador com denominador). ATENÇÃO: Escolhe o valor bruto, não simplifiques!",
+                    example: "Exec: 1/5 + 2/5 = 3/5 | Exec: 1/2 x 1/3 = 1/6"
+                },
+                questions: [
+                    { q: "1/4 + 2/4", options: ["3/4", "3/8", "2/16", "4/4"], correct: "3/4" },
+                    { q: "4/9 - 1/9", options: ["3/9", "1/3", "5/9", "4/81"], correct: "3/9" },
+                    { q: "2/6 + 3/6", options: ["5/6", "5/12", "6/6", "1/6"], correct: "5/6" },
+                    { q: "2/3 x 4/5", options: ["8/15", "6/8", "8/8", "10/15"], correct: "8/15" },
+                    { q: "7/8 - 2/8", options: ["5/8", "9/8", "5/0", "14/8"], correct: "5/8" },
+                    { q: "1/2 x 3/4", options: ["3/8", "4/6", "3/6", "1/8"], correct: "3/8" },
+                    { q: "8/10 - 2/10", options: ["6/10", "3/5", "10/10", "16/100"], correct: "6/10" },
+                    { q: "5/7 x 1/2", options: ["5/14", "6/9", "5/9", "2/14"], correct: "5/14" },
+                    { q: "3/4 + 2/4", options: ["5/4", "5/8", "6/16", "1/4"], correct: "5/4" },
+                    { q: "1/3 x 2/3", options: ["2/9", "3/6", "2/6", "1/9"], correct: "2/9" },
+                    { q: "5/6 - 1/6", options: ["4/6", "2/3", "6/6", "4/0"], correct: "4/6" },
+                    { q: "2/5 x 2/5", options: ["4/25", "4/10", "2/25", "10/25"], correct: "4/25" },
+                    { q: "6/8 + 1/8", options: ["7/8", "7/16", "6/64", "5/8"], correct: "7/8" },
+                    { q: "3/7 x 2/3", options: ["6/21", "2/7", "5/10", "9/14"], correct: "6/21" },
+                    { q: "3/5 + 1/5", options: ["4/5", "4/10", "3/25", "2/5"], correct: "4/5" }
+                ]
+            },
+            {
+                id: 4,
+                title: "SETOR 4: POTÊNCIAS",
+                description: "Otimização de rotinas exponenciais.",
+                definition: {
+                    title: "REGISTO: Regras e Expansão",
+                    text: "A potência indica quantas vezes a base é multiplicada por si mesma. Além disso, as propriedades algébricas aceleram o cálculo (bases iguais).",
+                    visual: "2³ = 2 . 2 . 2 = 8 | a² . a³ = a⁵"
+                },
+                hint: {
+                    title: "INSTRUÇÃO DE BYPASS",
+                    content: "Expandir: x³ significa x multiplicado por ele mesmo 3 vezes (x.x.x). Nas propriedades: Multiplicar = soma expoentes. Dividir = subtrai. CUIDADO com rasteiras de somar a base em vez de multiplicar!",
+                    example: "Exec: 4² = 4.4 = 16 | Exec: x⁵ / x² = x³"
+                },
+                questions: [
+                    { q: "2³", options: ["2.2.2 = 8", "2.3 = 6", "3.3 = 9", "2+2+2 = 6"], correct: "2.2.2 = 8" },
+                    { q: "a² . a³", options: ["a⁵", "a⁶", "2a⁵", "a"], correct: "a⁵" },
+                    { q: "3²", options: ["3.3 = 9", "3.2 = 6", "2.2.2 = 8", "3+3 = 6"], correct: "3.3 = 9" },
+                    { q: "x⁵ / x²", options: ["x³", "x⁷", "x²", "1"], correct: "x³" },
+                    { q: "4²", options: ["4.4 = 16", "4.2 = 8", "2.2.2.2 = 16", "4+4 = 8"], correct: "4.4 = 16" },
+                    { q: "(y²)³", options: ["y⁶", "y⁵", "y⁸", "y"], correct: "y⁶" },
+                    { q: "5³", options: ["5.5.5 = 125", "5.3 = 15", "3.3.3.3.3 = 243", "5.5 = 25"], correct: "5.5.5 = 125" },
+                    { q: "2³ . 2²", options: ["2⁵", "2⁶", "4⁵", "4⁶"], correct: "2⁵" },
+                    { q: "10²", options: ["10.10 = 100", "10.2 = 20", "10+10 = 20", "10.10.10 = 1000"], correct: "10.10 = 100" },
+                    { q: "5⁴ / 5³", options: ["5¹", "5⁷", "1", "25"], correct: "5¹" },
+                    { q: "2⁴", options: ["2.2.2.2 = 16", "2.4 = 8", "4.4 = 16", "2.2.2 = 8"], correct: "2.2.2.2 = 16" },
+                    { q: "(3²)⁴", options: ["3⁸", "3⁶", "9⁶", "3²"], correct: "3⁸" },
+                    { q: "3³", options: ["3.3.3 = 27", "3.3 = 9", "3+3+3 = 9", "3.3.3.3 = 81"], correct: "3.3.3 = 27" },
+                    { q: "1⁵", options: ["1.1.1.1.1 = 1", "1.5 = 5", "5.1 = 5", "1+1+1+1+1 = 5"], correct: "1.1.1.1.1 = 1" },
+                    { q: "6²", options: ["6.6 = 36", "6.2 = 12", "2.2.2.2.2.2 = 64", "6+6 = 12"], correct: "6.6 = 36" }
+                ]
+            },
+            {
+                id: 5,
+                title: "SETOR 5: RAIZ QUADRADA",
+                description: "Desencriptação de chaves quadráticas.",
+                definition: {
+                    title: "REGISTO: Radiciação Simples",
+                    text: "A raiz quadrada é a operação inversa de elevar ao quadrado. Descobre que número foi multiplicado por si mesmo para gerar o valor interno (radicando).",
+                    visual: "Se x² = y, então √y = x"
+                },
+                hint: {
+                    title: "INSTRUÇÃO DE BYPASS",
+                    content: "Lembre-se dos quadrados perfeitos. Eles são a chave para desencriptar rapidamente a maioria dos bloqueios.",
+                    example: "Chaves comuns: √25 = 5 | √64 = 8 | √100 = 10"
+                },
+                questions: [
+                    { q: "√25", options: ["5", "12.5", "10", "2"], correct: "5" },
+                    { q: "√64", options: ["8", "32", "16", "6"], correct: "8" },
+                    { q: "√81", options: ["9", "8", "8.1", "18"], correct: "9" },
+                    { q: "√100", options: ["10", "50", "1000", "20"], correct: "10" },
+                    { q: "√16", options: ["4", "8", "2", "32"], correct: "4" },
+                    { q: "√49", options: ["7", "14", "24.5", "6"], correct: "7" },
+                    { q: "√36", options: ["6", "18", "12", "9"], correct: "6" },
+                    { q: "√9", options: ["3", "4.5", "1", "18"], correct: "3" },
+                    { q: "√1", options: ["1", "0", "0.5", "2"], correct: "1" },
+                    { q: "√121", options: ["11", "12", "60", "21"], correct: "11" },
+                    { q: "√144", options: ["12", "14", "72", "16"], correct: "12" },
+                    { q: "√4", options: ["2", "1", "0.5", "4"], correct: "2" },
+                    { q: "√169", options: ["13", "14", "16", "84.5"], correct: "13" },
+                    { q: "√400", options: ["20", "40", "100", "200"], correct: "20" },
+                    { q: "√0", options: ["0", "1", "Nulo", "Infinito"], correct: "0" }
+                ]
+            }
+        ];
+
+        // --- ESTADO DO JOGO ---
+        const GOAL_SCORE = 10;
+        let state = {
+            gameState: 'start', 
+            currentPhaseIndex: 0,
+            phaseScore: 0,
+            totalScore: 0,
+            pool: [],
+            selectedOption: null
+        };
+
+        // --- LÓGICA DE ÁUDIO ---
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+
+        function initAudio() {
+            if (!audioCtx) audioCtx = new AudioContext();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function playSound(type) {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            if (type === 'correct') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(440, audioCtx.currentTime); 
+                osc.frequency.exponentialRampToValueAtTime(880, audioCtx.currentTime + 0.1); 
+                gainNode.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.2);
+            } else if (type === 'error') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(100, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 0.2);
+                gainNode.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.2);
+            } else if (type === 'alert') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(500, audioCtx.currentTime + 0.1);
+                gainNode.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gainNode.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.4);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.4);
+            }
+        }
+
+        // --- LÓGICA DO JOGO ---
+
+        function shuffleArray(array) {
+            const newArray = [...array];
+            for (let i = newArray.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+            }
+            return newArray;
+        }
+
+        function startGame() {
+            initAudio();
+            state.totalScore = 0;
+            state.currentPhaseIndex = 0;
+            startPhaseSequence(0);
+        }
+
+        function startPhaseSequence(phaseIdx) {
+            state.phaseScore = 0;
+            state.pool = shuffleArray(gameData[phaseIdx].questions);
+            playSound('alert');
+            state.gameState = 'phase_alert';
+            render();
+        }
+
+        function restartPhase() {
+            startPhaseSequence(state.currentPhaseIndex);
+        }
+
+        function goToDefinition() { state.gameState = 'definition'; render(); }
+        function goToHint() { state.gameState = 'hint'; render(); }
+        function startPlaying() { state.gameState = 'playing'; render(); }
+
+        function checkAnswer(option) {
+            state.selectedOption = option;
+            const currentQuestion = state.pool[0]; 
+            const correct = option === currentQuestion.correct;
+
+            if (correct) {
+                playSound('correct');
+                state.totalScore += 250;
+                state.phaseScore += 1;
+                state.gameState = 'feedback_correct';
+            } else {
+                playSound('error');
+                state.gameState = 'feedback_error';
+            }
+            render();
+        }
+
+        function nextAction() {
+            state.selectedOption = null;
+
+            if (state.gameState === 'feedback_correct') {
+                state.pool.shift(); 
+                
+                if (state.phaseScore >= GOAL_SCORE) {
+                    if (state.currentPhaseIndex < gameData.length - 1) {
+                        state.currentPhaseIndex++;
+                        startPhaseSequence(state.currentPhaseIndex);
+                    } else {
+                        state.gameState = 'victory';
+                    }
+                    render();
+                    return;
+                }
+            } 
+            else if (state.gameState === 'feedback_error') {
+                const missedQuestion = state.pool.shift();
+                state.pool.push(missedQuestion);
+            }
+
+            state.gameState = 'playing';
+            render();
+        }
+
+        // --- COMPONENTES VISUAIS (Renderização) ---
+
+        function renderPhaseAlert() {
+            const currentPhase = gameData[state.currentPhaseIndex];
+            return `
+                <div class="terminal-box max-w-2xl w-full p-12 text-center animate-fade-in-up border-amber-500">
+                    <div class="flex justify-center mb-8 text-amber-500">
+                        <i data-lucide="shield-alert" class="w-24 h-24 animate-pulse"></i>
+                    </div>
+                    <h2 class="text-4xl font-bold mb-4 tracking-widest text-amber-400 glitch-text" data-text="FIREWALL DETETADO">FIREWALL DETETADO</h2>
+                    <div class="bg-black/60 border border-amber-500/50 p-8 mb-10 mt-8">
+                        <p class="text-white/60 text-lg font-bold uppercase mb-4">// ALVO LOCALIZADO</p>
+                        <p class="text-fuchsia-400 text-3xl font-bold">${currentPhase.title}</p>
+                    </div>
+                    <button onclick="goToDefinition()" class="w-full font-code font-bold py-5 px-8 bg-amber-500/10 text-amber-400 border border-amber-500 hover:bg-amber-500/30 btn-cyber text-xl">
+                        [ INICIAR INVASÃO ]
+                    </button>
+                </div>
+            `;
+        }
+
+        function renderStart() {
+            return `
+                <div class="terminal-box max-w-3xl w-full p-12 md:p-16 relative">
+                    <div class="absolute top-4 right-6 text-sm text-fuchsia-500/50 font-code">v2.1_SYNTH</div>
+                    
+                    <div class="flex justify-center mb-8">
+                        <div class="p-6 border-2 border-fuchsia-500 shadow-[0_0_30px_rgba(217,70,239,0.3)]">
+                            <i data-lucide="cpu" class="w-16 h-16 text-fuchsia-400"></i>
+                        </div>
+                    </div>
+
+                    <h1 class="text-5xl md:text-7xl font-black mb-6 tracking-tighter text-center glitch-text text-transparent bg-clip-text bg-gradient-to-r from-fuchsia-500 to-purple-400" data-text="CYBER MATH">
+                        CYBER MATH
+                    </h1>
+                    <p class="text-center text-purple-300 mb-10 font-code text-lg">PROJETO PIBID // OP. SINTÉTICA</p>
+                    
+                    <div class="font-code text-base space-y-3 mb-12 text-fuchsia-200/80 bg-black/50 p-6 border border-fuchsia-900">
+                        <p>> A carregar módulos lógicos...</p>
+                        <p>> Modulos Encontrados: ${gameData.length}</p>
+                        <p class="text-emerald-400 animate-pulse">> Sistema pronto para execução_</p>
+                    </div>
+
+                    <button onclick="startGame()" class="w-full flex justify-center items-center gap-4 font-code font-bold py-5 px-8 bg-fuchsia-900/30 text-fuchsia-400 border border-fuchsia-500 hover:bg-fuchsia-800/50 btn-cyber text-2xl tracking-widest">
+                        EXEC_ROOT.sh <i data-lucide="terminal-square" class="w-8 h-8"></i>
+                    </button>
+                </div>
+            `;
+        }
+
+        function renderDefinition() {
+            const currentPhase = gameData[state.currentPhaseIndex];
+            return `
+                <div class="terminal-box max-w-4xl w-full p-10 md:p-12">
+                    <div class="flex items-center gap-5 mb-8 text-fuchsia-400 border-b border-fuchsia-900 pb-6">
+                        <i data-lucide="database" class="w-10 h-10"></i>
+                        <h2 class="text-3xl font-bold tracking-widest uppercase">EXTRAÇÃO DE DADOS</h2>
+                    </div>
+                    
+                    <div class="mb-8">
+                        <h3 class="text-2xl font-bold text-white mb-4 bg-fuchsia-900/40 inline-block px-4 py-2">${currentPhase.definition.title}</h3>
+                        <p class="text-purple-200 leading-relaxed font-code text-lg md:text-xl border-l-4 border-fuchsia-500 pl-6 py-3">
+                            ${currentPhase.definition.text}
+                        </p>
+                    </div>
+                    
+                    <div class="bg-black p-8 border border-purple-500/30 font-code text-center text-emerald-400 text-2xl shadow-[inset_0_0_20px_rgba(0,0,0,1)] mb-10">
+                        > ${currentPhase.definition.visual} <span class="animate-pulse">_</span>
+                    </div>
+
+                    <button onclick="goToHint()" class="w-full font-code font-bold py-5 px-8 bg-purple-900/40 text-purple-300 border border-purple-500 hover:bg-purple-800/60 btn-cyber text-xl">
+                        PROSSEGUIR PARA DECRYPT >>
+                    </button>
+                </div>
+            `;
+        }
+
+        function renderHint() {
+            const currentPhase = gameData[state.currentPhaseIndex];
+            return `
+                <div class="terminal-box max-w-3xl w-full p-10 md:p-12 border-emerald-500">
+                    <div class="flex items-center gap-5 mb-8 text-emerald-400">
+                        <i data-lucide="key" class="w-10 h-10"></i>
+                        <h2 class="text-3xl font-bold tracking-widest uppercase">CHAVE DE DESENCRIPTAÇÃO</h2>
+                    </div>
+                    
+                    <div class="bg-emerald-900/10 p-8 border border-emerald-500/30 mb-10 relative">
+                        <div class="absolute -top-4 left-6 bg-black px-3 py-1 text-emerald-500 text-sm font-code">${currentPhase.hint.title}</div>
+                        <p class="text-emerald-100 font-code text-lg mb-6 mt-4 leading-relaxed">${currentPhase.hint.content}</p>
+                        <div class="bg-black/80 p-5 text-emerald-400 font-code text-lg border-l-4 border-emerald-500">
+                            > ${currentPhase.hint.example}
+                        </div>
+                    </div>
+
+                    <button onclick="startPlaying()" class="w-full font-code font-bold py-5 px-8 bg-emerald-900/20 text-emerald-400 border border-emerald-500 hover:bg-emerald-800/40 btn-cyber text-xl tracking-widest">
+                        [ INICIAR QUEBRA DE CÓDIGO ]
+                    </button>
+                </div>
+            `;
+        }
+
+        function renderPlaying() {
+            const currentPhase = gameData[state.currentPhaseIndex];
+            const currentQuestion = state.pool[0]; 
+            
+            let uploadBars = '';
+            for(let i=0; i<GOAL_SCORE; i++) {
+                const bgClass = i < state.phaseScore ? 'bg-fuchsia-500 shadow-[0_0_10px_rgba(217,70,239,1)]' : 'bg-gray-800';
+                uploadBars += `<div class="flex-1 w-full ${bgClass} mb-1"></div>`;
+            }
+
+            let optionsHTML = '';
+            const labels = ['A', 'B', 'C', 'D'];
+            
+            currentQuestion.options.forEach((opt, index) => {
+                let btnClass = "bg-black/50 border-2 border-purple-900 text-purple-300 hover:bg-fuchsia-900/30 hover:border-fuchsia-500 hover:text-fuchsia-400";
+                let disabled = "";
+                let indicatorClass = "text-purple-600";
+                
+                if (state.gameState !== 'playing') {
+                    disabled = "disabled";
+                    
+                    if (state.gameState === 'feedback_error') {
+                        if (opt === state.selectedOption) {
+                            btnClass = "bg-red-900/40 border-red-500 text-red-400 opacity-80 border-2";
+                            indicatorClass = "text-red-500";
+                        } else {
+                            btnClass = "bg-black/50 border-gray-900 text-gray-700 opacity-30";
+                        }
+                    } else if (state.gameState === 'feedback_correct') {
+                        if (opt === currentQuestion.correct) {
+                            btnClass = "bg-emerald-900/40 border-emerald-500 text-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.3)] border-2";
+                            indicatorClass = "text-emerald-500";
+                        } else {
+                            btnClass = "bg-black/50 border-gray-900 text-gray-700 opacity-30";
+                        }
+                    }
+                }
+
+                optionsHTML += `
+                    <button ${disabled} onclick="checkAnswer('${opt}')" class="w-full text-left p-4 font-code text-xl transition-all flex items-center gap-4 ${btnClass} group mb-3">
+                        <span class="font-bold ${indicatorClass} group-hover:text-fuchsia-500 transition-colors">[ ${labels[index]} ]</span> 
+                        <span class="flex-1">${opt}</span>
+                    </button>
+                `;
+            });
+
+            let feedbackHTML = '';
+            if (state.gameState === 'feedback_correct') {
+                const btnText = (state.phaseScore >= GOAL_SCORE) ? ">> PRÓXIMO SETOR <<" : ">> PRÓXIMO COMANDO <<";
+                feedbackHTML = `
+                    <div class="mt-4 border-l-4 border-emerald-500 bg-emerald-900/20 p-5 flex items-center justify-between animate-fade-in-up">
+                        <div class="text-emerald-400 text-lg font-bold font-code flex items-center gap-3">
+                            <i data-lucide="unlock" class="w-6 h-6"></i> CÓDIGO ACEITE
+                        </div>
+                        <button onclick="nextAction()" class="px-6 py-3 bg-emerald-500 text-black text-base font-bold hover:bg-emerald-400 transition-colors">
+                            ${btnText}
+                        </button>
+                    </div>
+                `;
+            } else if (state.gameState === 'feedback_error') {
+                feedbackHTML = `
+                    <div class="mt-4 border-l-4 border-red-500 bg-red-900/20 p-5 animate-fade-in-up">
+                        <div class="flex justify-between items-center mb-3">
+                            <div class="text-red-500 text-lg font-bold font-code flex items-center gap-3">
+                                <i data-lucide="x-octagon" class="w-6 h-6"></i> ACESSO NEGADO
+                            </div>
+                            <button onclick="nextAction()" class="px-6 py-3 bg-red-500 text-black text-base font-bold hover:bg-red-400 transition-colors">
+                                NOVA QUESTÃO >>
+                            </button>
+                        </div>
+                        <div class="text-sm font-code text-red-200 bg-black/50 p-3">
+                            <span class="text-red-500 font-bold">DICA DE SINTAXE:</span> ${currentPhase.hint.content}
+                        </div>
+                    </div>
+                `;
+            }
+
+            return `
+                <div class="w-full h-full flex flex-row gap-6">
+                    
+                    <div class="terminal-box w-64 p-6 flex flex-col justify-between shrink-0">
+                        <div>
+                            <div class="mb-6">
+                                <div class="text-xs text-fuchsia-500/70 uppercase tracking-widest mb-2">Setor Atual</div>
+                                <div class="text-xl font-bold text-fuchsia-400 break-words leading-tight">${currentPhase.title}</div>
+                            </div>
+                            
+                            <div class="mb-6">
+                                <div class="text-xs text-fuchsia-500/70 uppercase tracking-widest mb-3 flex justify-between">
+                                    <span>Progresso</span>
+                                    <span>${state.phaseScore}/${GOAL_SCORE}</span>
+                                </div>
+                                <div class="flex flex-col-reverse h-56 w-10 border-2 border-purple-900 bg-black/50 p-1 mx-auto">
+                                    ${uploadBars}
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <div class="bg-black/40 border border-amber-500/30 p-4 text-center mb-4">
+                                <div class="text-xs text-amber-500/70 uppercase tracking-widest mb-2">Score Total</div>
+                                <div class="text-3xl font-bold text-amber-400 font-code glitch-text" data-text="${state.totalScore.toString().padStart(6, '0')}">
+                                    ${state.totalScore.toString().padStart(6, '0')}
+                                </div>
+                            </div>
+
+                            <div class="space-y-2">
+                                <button onclick="restartPhase()" class="w-full py-2.5 bg-amber-900/20 text-amber-400 border border-amber-500 hover:bg-amber-800/40 btn-cyber text-xs font-code tracking-widest transition-colors flex items-center justify-center gap-2">
+                                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i> REINICIAR FASE
+                                </button>
+                                <button onclick="startGame()" class="w-full py-2.5 bg-red-900/20 text-red-400 border border-red-500 hover:bg-red-800/40 btn-cyber text-xs font-code tracking-widest transition-colors flex items-center justify-center gap-2">
+                                    <i data-lucide="power" class="w-4 h-4"></i> REINICIAR JOGO
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="terminal-box flex-1 p-8 flex flex-col justify-between overflow-y-auto">
+                        <div>
+                            <div class="text-sm text-purple-400/50 font-code mb-4">C:/SYS/RESOLVE_QUERY.exe [ID:${state.phaseScore + 1}]</div>
+                            
+                            <div class="bg-black border-2 border-purple-800 p-8 mb-6 text-center relative overflow-hidden group">
+                                <div class="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-transparent via-fuchsia-500 to-transparent"></div>
+                                <h2 class="text-4xl md:text-5xl font-bold font-code text-white tracking-wider">
+                                    ${currentQuestion.q}
+                                </h2>
+                                <span class="animate-pulse text-fuchsia-500 font-code text-4xl ml-3">_</span>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col justify-end mt-auto">
+                            <div>
+                                ${optionsHTML}
+                            </div>
+                            ${feedbackHTML}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderVictory() {
+            return `
+                <div class="terminal-box max-w-3xl w-full p-16 text-center border-amber-400">
+                    <div class="flex justify-center mb-8">
+                        <i data-lucide="trophy" class="w-32 h-32 text-amber-400 animate-bounce"></i>
+                    </div>
+                    
+                    <h2 class="text-5xl font-bold mb-6 text-amber-400 glitch-text" data-text="ACESSO MÁXIMO OBTIDO">ACESSO MÁXIMO OBTIDO</h2>
+                    <p class="text-purple-300 text-xl mb-10 font-code">Todos os módulos lógicos foram reescritos e otimizados.</p>
+                    
+                    <div class="bg-black border-2 border-amber-500 p-10 mb-10 relative">
+                        <div class="text-lg text-amber-500/80 uppercase tracking-widest mb-4 font-code">Pontuação Final do Operador</div>
+                        <div class="text-8xl font-bold text-white tracking-widest font-code text-shadow-glow">
+                            ${state.totalScore}
+                        </div>
+                    </div>
+
+                    <button onclick="startGame()" class="w-full font-code font-bold py-6 px-8 bg-fuchsia-900/40 text-fuchsia-400 border-2 border-fuchsia-500 hover:bg-fuchsia-800/60 btn-cyber text-2xl">
+                        [ REINICIAR MATRIZ ]
+                    </button>
+                </div>
+            `;
+        }
+
+        function render() {
+            const app = document.getElementById('app');
+            
+            if (state.gameState === 'start') app.innerHTML = renderStart();
+            else if (state.gameState === 'phase_alert') app.innerHTML = renderPhaseAlert();
+            else if (state.gameState === 'definition') app.innerHTML = renderDefinition();
+            else if (state.gameState === 'hint') app.innerHTML = renderHint();
+            else if (state.gameState === 'playing' || state.gameState === 'feedback_correct' || state.gameState === 'feedback_error') app.innerHTML = renderPlaying();
+            else if (state.gameState === 'victory') app.innerHTML = renderVictory();
+
+            lucide.createIcons();
+        }
+
+        // Init
+        render();
+    </script>
+</body>
+</html>
